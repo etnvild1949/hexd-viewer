@@ -82,3 +82,61 @@ pub fn dump(bytes: &[u8], opts: &Options, base: u64) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn opts() -> Options {
+        Options {
+            path: "sample.bin".to_string(),
+            width: 16,
+            skip: 0,
+            group: 8,
+            show_ascii: true,
+        }
+    }
+
+    #[test]
+    fn renders_a_full_row() {
+        let bytes: Vec<u8> = (0..16).collect();
+        assert_eq!(
+            format_row(0, &bytes, &opts(), 8),
+            "00000000  00 01 02 03 04 05 06 07  08 09 0a 0b 0c 0d 0e 0f  |................|"
+        );
+    }
+
+    #[test]
+    fn pads_the_final_short_row() {
+        let full = format_row(0, &[0u8; 16], &opts(), 8);
+        let short = format_row(0, &[0u8; 5], &opts(), 8);
+        assert_eq!(full.find('|'), short.find('|'));
+        assert!(short.ends_with("|.....|"));
+    }
+
+    #[test]
+    fn hides_the_gutter_on_request() {
+        let layout = Options { show_ascii: false, ..opts() };
+        let line = format_row(0, b"ABCD", &layout, 8);
+        assert_eq!(line.trim_end(), "00000000  41 42 43 44");
+    }
+
+    #[test]
+    fn maps_non_printable_bytes_to_dots() {
+        assert_eq!(ascii_column(&[0x00, 0x20, 0x41, 0x7e, 0x7f]), ". A~.");
+    }
+
+    #[test]
+    fn dump_emits_one_line_per_row() {
+        let layout = Options { width: 4, ..opts() };
+        let text = dump(b"abcdefghij", &layout, 0);
+        assert_eq!(text.lines().count(), 3);
+        assert!(text.starts_with("00000000  61 62 63 64  |abcd|"));
+    }
+
+    #[test]
+    fn widens_offsets_beyond_32_bits() {
+        assert_eq!(offset_digits(0, 16), 8);
+        assert_eq!(offset_digits(0x1_0000_0000, 16), 9);
+    }
+}
