@@ -57,3 +57,30 @@ fn read_input(path: &str) -> Result<Vec<u8>, String> {
     }
     fs::read(path).map_err(|err| format!("error: {path}: {err}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn skip_past_end_yields_empty_output() {
+        let path = std::env::temp_dir().join("hexd_skip_probe.bin");
+        fs::write(&path, b"abcd").unwrap();
+        let opts = Options {
+            path: path.to_string_lossy().into_owned(),
+            skip: 4096,
+            ..Options::default()
+        };
+        assert_eq!(run(&opts).unwrap(), "");
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn missing_file_reports_an_error() {
+        let opts = Options {
+            path: "/nonexistent/hexd-missing.bin".to_string(),
+            ..Options::default()
+        };
+        assert!(run(&opts).is_err());
+    }
+}
